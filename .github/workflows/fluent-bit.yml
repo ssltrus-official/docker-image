@@ -1,0 +1,109 @@
+name: Build Fluent Bit image
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: fluent-bit-image
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ssltrus-official/fluent-bit
+  FLUENT_BIT_VERSION: 5.0.9
+  FLUENT_BIT_COMMIT: a1e05fc1f703fe0ab0373578896f395a04a7eeb5
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }} image
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+            jemalloc_options: --with-lg-page=12 --with-lg-quantum=3
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-22.04-arm
+            jemalloc_options: --with-lg-page=16 --with-lg-quantum=3
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Verify Fluent Bit source version
+        shell: bash
+        run: |
+          actual_commit="$(git -C fluent-bit rev-parse HEAD)"
+          if [[ "$actual_commit" != "$FLUENT_BIT_COMMIT" ]]; then
+            echo "Expected Fluent Bit $FLUENT_BIT_COMMIT, got $actual_commit" >&2
+            exit 1
+          fi
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v7
+        with:
+          context: ./fluent-bit
+          file: ./fluent-bit/dockerfiles/Dockerfile
+          target: production
+          platforms: ${{ matrix.platform }}
+          push: true
+          provenance: false
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.FLUENT_BIT_VERSION }}-${{ matrix.arch }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          build-args: |
+            RELEASE_VERSION=${{ env.FLUENT_BIT_VERSION }}
+            FLB_JEMALLOC_OPTIONS=${{ matrix.jemalloc_options }}
+          cache-from: type=gha,scope=fluent-bit-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=fluent-bit-${{ matrix.arch }}
+
+  manifest:
+    name: Publish multi-architecture image
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create multi-architecture manifest
+        shell: bash
+        run: |
+          image="$REGISTRY/$IMAGE_NAME"
+          docker buildx imagetools create \
+            --tag "$image:$FLUENT_BIT_VERSION" \
+            "$image:$FLUENT_BIT_VERSION-amd64" \
+            "$image:$FLUENT_BIT_VERSION-arm64"
+
+      - name: Inspect multi-architecture image
+        shell: bash
+        run: |
+          docker buildx imagetools inspect \
+            "$REGISTRY/$IMAGE_NAME:$FLUENT_BIT_VERSION"
