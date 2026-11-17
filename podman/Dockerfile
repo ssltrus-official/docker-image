@@ -23,9 +23,9 @@ ENV CARGO_HOME=/usr/local/cargo \
 
 RUN sed -i "s|https://dl-cdn.alpinelinux.org/alpine|${APK_MIRROR}|g" /etc/apk/repositories \
     && apk add --no-cache \
-      bash binutils build-base ca-certificates coreutils curl git \
+      autoconf automake bash binutils build-base ca-certificates coreutils curl git \
       glib-dev glib-static libseccomp-dev libseccomp-static \
-      linux-headers patch pcre2-static pkgconf protoc tar \
+      libtool linux-headers patch pcre2-static pkgconf protoc tar \
     && printf '#!/bin/sh\nexec pkgconf --static "$@"\n' > /usr/local/bin/pkg-config-static \
     && chmod 755 /usr/local/bin/pkg-config-static
 

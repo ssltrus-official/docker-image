@@ -10,7 +10,7 @@
 | `sources.lock`  | 上游版本、提交、源码归档 SHA-256、Podman 构建标记和归档时间     |
 | `compile.sh`    | 下载校验、编译与构建记录，不运行生成的 Podman 或容器            |
 | `package.sh`    | 打包、解包复核、生成校验值                                      |
-| `verify-elf.sh` | 检查最终归档中五个程序的 ELF 架构、动态解释器和共享库依赖       |
+| `verify-elf.sh` | 检查最终归档中六个程序的 ELF 架构、动态解释器和共享库依赖       |
 | `build.sh`      | 本地和 CI 可共用的 Buildx 导出入口，逐架构构建以控制内存占用    |
 | `config/`       | `/usr/share/containers/` 的发行默认配置                         |
 | `patches/`      | aardvark-dns 2.1.0 的上游 musl `close_range` 修复               |
@@ -23,6 +23,7 @@
 | runc               | 1.5.2 | 默认 OCI 运行时，保留上游 seccomp 和 libpathrs 构建标记                                |
 | libpathrs          | 0.2.6 | musl 静态库，链接到 runc                                                               |
 | conmon             | 2.2.1 | 静态编译；不启用 journald 日志支持                                                     |
+| catatonit          | 0.2.1 | 静态容器 init，负责转发信号和回收子进程                                                |
 | netavark           | 2.1.0 | nftables 网络后端，保留上游 Cargo.lock                                                 |
 | aardvark-dns       | 2.1.0 | 保留上游 Cargo.lock，应用上游提交 `9e73fd8ddde844d755f3f992ca9cd7bb0502d87e`           |
 | systemd 公开头文件 | 260   | 仅供 Podman 编译，不链接或分发 libsystemd                                              |
@@ -67,7 +68,7 @@ toolchain.txt
 alpine-packages.txt
 ```
 
-归档内为可复制到主机根目录的文件树：程序位于 `/usr/local/bin/`，helper 位于 `/usr/local/libexec/podman/`，systemd 单元位于 `/usr/local/lib/systemd/`，发行配置位于 `/usr/share/containers/`。`/usr/local/share/doc/podman-static/` 保留源码及工具链记录、文件校验值和许可证。
+归档内为可复制到主机根目录的文件树：程序位于 `/usr/local/bin/`，helper 位于 `/usr/local/libexec/podman/`，systemd 单元位于 `/usr/local/lib/systemd/`，发行配置位于 `/usr/share/containers/`。`/usr/local/share/doc/podman-static/` 保留源码及工具链记录、文件校验值和许可证，`source/` 包含构建 catatonit 所用的源码归档。
 
 归档外的 `.sha256` 校验压缩包；归档内的 `build/files.sha256` 校验解压后的普通文件。打包时会从最终压缩包重新解包并检查校验值及 ELF，不执行这些目标程序。
 
@@ -125,12 +126,14 @@ docker rm "$container_id"
 
 `/etc/containers/` 的主机配置优先于发行配置。安装前需检查是否已有 Podman 及其配置，避免混用系统包的 helper、日志驱动或数据目录。归档不会写 `/etc`、启动服务或修改内核参数；本任务不提供自动安装、升级或卸载操作。
 
-本包未交付 rootless 所需的 `pasta`、`newuidmap`、`newgidmap` 和 rootlessport，未交付 `--init` 所需的 catatonit、Quadlet 或 fuse-overlayfs。首版不承诺这些能力，也不支持 cgroup v1、CNI 或 iptables 后端。
+发行配置将容器 init 指向随包交付的 `/usr/local/libexec/podman/catatonit`，供 `podman run --init` 或设置了 `init: true` 的 Compose 服务使用。
+
+本包未交付 rootless 所需的 `pasta`、`newuidmap`、`newgidmap` 和 rootlessport，也未交付 Quadlet 或 fuse-overlayfs。首版不承诺这些能力，也不支持 cgroup v1、CNI 或 iptables 后端。
 
 Compose 可使用官方独立二进制，通过 `DOCKER_HOST=unix:///run/podman/podman.sock` 访问 Podman API。Compose 和宿主机的 systemd 工具不包含在归档中，构建流程不启用 socket。
 
 ## 验收边界
 
-编译与 ELF 校验不等于运行兼容性验收。两个架构都需在真实 systemd 主机上使用最终归档，验证 SQLite 状态库、离线镜像导入、网络 DNS、端口映射、卷、Compose 5.6.1 的 `up --wait`，以及由真实定时器触发的 `starting → healthy → unhealthy → healthy` 转换。
+编译与 ELF 校验不等于运行兼容性验收。两个架构都需在真实 systemd 主机上使用最终归档，验证 SQLite 状态库、离线镜像导入、网络 DNS、端口映射、卷、Compose 5.6.1 的 `init: true` 和 `up --wait`，以及由真实定时器触发的 `starting → healthy → unhealthy → healthy` 转换。
 
 首批建议使用 Debian 13、Ubuntu 24.04 和 SELinux enforcing 的 RHEL 9；更旧系统需要独立核对内核、cgroup v2 与 systemd。

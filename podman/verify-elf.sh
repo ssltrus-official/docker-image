@@ -10,7 +10,8 @@ case "$arch" in
 esac
 
 for binary in usr/local/bin/podman usr/local/bin/runc \
-    usr/local/libexec/podman/conmon usr/local/libexec/podman/netavark \
+    usr/local/libexec/podman/conmon usr/local/libexec/podman/catatonit \
+    usr/local/libexec/podman/netavark \
     usr/local/libexec/podman/aardvark-dns; do
     file="$root_dir/$binary"
     test -x "$file"

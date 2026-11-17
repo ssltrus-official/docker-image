@@ -44,6 +44,7 @@ fetch() {
 fetch podman podman-container-tools/podman "$PODMAN_REVISION" "$PODMAN_SHA256"
 fetch runc opencontainers/runc "v$RUNC_VERSION" "$RUNC_SHA256"
 fetch conmon containers/conmon "v$CONMON_VERSION" "$CONMON_SHA256"
+fetch catatonit openSUSE/catatonit "v$CATATONIT_VERSION" "$CATATONIT_SHA256"
 fetch netavark containers/netavark "v$NETAVARK_VERSION" "$NETAVARK_SHA256"
 fetch aardvark-dns containers/aardvark-dns "v$AARDVARK_VERSION" "$AARDVARK_SHA256"
 fetch libpathrs cyphar/libpathrs "v$LIBPATHRS_VERSION" "$LIBPATHRS_SHA256"
@@ -75,6 +76,15 @@ cd /sources/conmon
 make -j "$BUILD_JOBS" bin/conmon GIT_COMMIT="$CONMON_REVISION" DISABLE_SYSTEMD=1 \
     CFLAGS='-std=c99 -Os -Wall -Wextra -Werror -static' LDFLAGS='-static -s'
 install -m 755 bin/conmon /rootfs/usr/local/libexec/podman/conmon
+
+printf 'Building catatonit\n'
+cd /sources/catatonit
+./autogen.sh
+CFLAGS=-Os LDFLAGS=-s ./configure
+make -j "$BUILD_JOBS"
+install -m 755 catatonit /rootfs/usr/local/libexec/podman/catatonit
+# 将离线交付的 GPL 程序与其确切构建源一同保留。
+install -D -m 644 /sources/catatonit.tar.gz "$doc_dir/source/catatonit-$CATATONIT_VERSION.tar.gz"
 
 printf 'Building Podman with systemd health checks\n'
 cd /sources/podman
