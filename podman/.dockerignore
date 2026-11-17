@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!sources.lock
+!compile.sh
+!package.sh
+!verify-elf.sh
+!patches/
+!patches/**
+!config/
+!config/**
+!README.md

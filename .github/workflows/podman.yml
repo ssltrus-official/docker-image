@@ -1,0 +1,59 @@
+name: Build Podman static packages
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Linux ${{ matrix.arch }} package
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Build static package
+        env:
+          PLATFORMS: linux/${{ matrix.arch }}
+        run: sh podman/build.sh --progress=plain
+
+      - name: Verify package checksum
+        id: package
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          . ./podman/sources.lock
+          dir="podman/dist/linux_$ARCH"
+          name="podman-$PODMAN_VERSION-linux-$ARCH"
+          (cd "$dir" && sha256sum --strict -c "$name.tar.gz.sha256")
+          printf 'name=%s\ndir=%s\n' "$name" "$dir" >> "$GITHUB_OUTPUT"
+
+      - name: Attest package provenance
+        uses: actions/attest@v4.2.2
+        with:
+          subject-path: ${{ steps.package.outputs.dir }}/${{ steps.package.outputs.name }}.tar.gz
+
+      - name: Upload package and verification files
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ steps.package.outputs.name }}-attempt-${{ github.run_attempt }}
+          path: ${{ steps.package.outputs.dir }}/
+          if-no-files-found: error
+          compression-level: 0

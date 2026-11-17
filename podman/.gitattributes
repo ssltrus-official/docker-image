@@ -1,0 +1,2 @@
+# 补丁保留上游字节及统一差异的空白上下文，以便校验 SHA-256
+patches/*.patch -whitespace
