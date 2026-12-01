@@ -1,6 +1,6 @@
 # Podman 静态离线包
 
-从上游源码编译 Podman 6.2.0 及其运行组件，导出 Linux amd64、arm64 的静态离线包。支持范围是使用 systemd、cgroup v2、原生 OverlayFS 的 rootful 主机，部署前需验证目标系统。
+从上游源码编译 Podman 6.2.1 及其运行组件，导出 Linux amd64、arm64 的静态离线包。支持范围是使用 systemd、cgroup v2、原生 OverlayFS 的 rootful 主机，部署前需验证目标系统。
 
 ## 文件与构建输入
 
@@ -19,7 +19,7 @@
 
 | 组件               | 版本  | 说明                                                                                   |
 | ------------------ | ----- | -------------------------------------------------------------------------------------- |
-| Podman             | 6.2.0 | `CGO_ENABLED=1`、`systemd`、seccomp、SELinux、AppArmor、纯 Go OpenPGP；关闭 btrfs 驱动 |
+| Podman             | 6.2.1 | `CGO_ENABLED=1`、`systemd`、seccomp、SELinux、AppArmor、纯 Go OpenPGP；关闭 btrfs 驱动 |
 | runc               | 1.5.2 | 默认 OCI 运行时，保留上游 seccomp 和 libpathrs 构建标记                                |
 | libpathrs          | 0.2.6 | musl 静态库，链接到 runc                                                               |
 | conmon             | 2.2.1 | 静态编译；不启用 journald 日志支持                                                     |
@@ -39,8 +39,8 @@ Podman 6 本机引擎需要 SQLite，保留 CGO 并将驱动自带的 SQLite C �
 在对应运行详情的 **Artifacts** 下载各架构的 ZIP。解开 ZIP 后，先校验 `.tar.gz` 的 SHA-256；联网时可用 GitHub CLI 核验该文件的构建来源。以下以 amd64 为例：
 
 ```sh
-sha256sum -c podman-6.2.0-linux-amd64.tar.gz.sha256
-gh attestation verify podman-6.2.0-linux-amd64.tar.gz \
+sha256sum -c podman-6.2.1-linux-amd64.tar.gz.sha256
+gh attestation verify podman-6.2.1-linux-amd64.tar.gz \
   --repo ssltrus-official/docker-image \
   --signer-workflow ssltrus-official/docker-image/.github/workflows/podman.yml
 ```
@@ -60,8 +60,8 @@ sh podman/build.sh --progress=plain
 默认输出到 `podman/dist/linux_amd64/` 和 `podman/dist/linux_arm64/`。每个平台包含：
 
 ```text
-podman-6.2.0-linux-<arch>.tar.gz
-podman-6.2.0-linux-<arch>.tar.gz.sha256
+podman-6.2.1-linux-<arch>.tar.gz
+podman-6.2.1-linux-<arch>.tar.gz.sha256
 elf-check.txt
 sources.lock
 toolchain.txt
@@ -102,10 +102,10 @@ docker buildx build \
 
 ```sh
 docker buildx build --platform linux/amd64 --load \
-  --file podman/Dockerfile --tag podman-artifact:6.2.0-amd64 podman
-container_id=$(docker create --platform linux/amd64 podman-artifact:6.2.0-amd64 /unused)
-docker cp "$container_id:/podman-6.2.0-linux-amd64.tar.gz" ./
-docker cp "$container_id:/podman-6.2.0-linux-amd64.tar.gz.sha256" ./
+  --file podman/Dockerfile --tag podman-artifact:6.2.1-amd64 podman
+container_id=$(docker create --platform linux/amd64 podman-artifact:6.2.1-amd64 /unused)
+docker cp "$container_id:/podman-6.2.1-linux-amd64.tar.gz" ./
+docker cp "$container_id:/podman-6.2.1-linux-amd64.tar.gz.sha256" ./
 docker rm "$container_id"
 ```
 
